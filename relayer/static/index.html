@@ -20,7 +20,7 @@
         <a id="explorer-contract-link" href="https://stellar.expert/explorer/testnet" target="_blank" class="text-xs px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
           Stellar Expert ↗
         </a>
-        <button id="btn-connect-wallet" onclick="connectFreighter()" class="text-xs font-semibold px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white">
+        <button id="btn-connect-wallet" onclick="connectWallet()" class="text-xs font-semibold px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white">
           Connect Non-Custodial Wallet
         </button>
       </div>
@@ -30,9 +30,12 @@
   <main class="max-w-6xl mx-auto px-6 py-8 space-y-6">
     <div class="p-4 rounded-xl bg-indigo-950/40 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-4">
       <div class="text-sm text-indigo-200">
-        <span class="font-semibold text-white">100% Non-Custodial Architecture:</span> Backend holds zero private keys. All Soroban SAC transfers are authorized directly by user wallets or Passkey signers.
+        <span class="font-semibold text-white">100% Non-Custodial Architecture:</span> Backend holds zero private keys. All Soroban SAC transfers are authorized directly by user wallets on Testnet.
       </div>
-      <span id="wallet-badge" class="text-xs font-mono px-3 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300">Wallet: Not Connected</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="wallet-balance-badge" class="text-xs font-mono px-3 py-1 rounded bg-slate-900 border border-slate-700 text-slate-400">Testnet Balance: --</span>
+        <span id="wallet-badge" class="text-xs font-mono px-3 py-1 rounded bg-slate-900 border border-slate-700 text-amber-300">WALLET_DISCONNECTED</span>
+      </div>
     </div>
 
     <section class="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -54,7 +57,7 @@
       <div class="p-5 rounded-xl bg-slate-900 border border-slate-800">
         <p class="text-xs uppercase text-slate-400">Total Repaid to Vault</p>
         <p id="metric-repaid" class="text-2xl font-bold text-indigo-400 mt-2">Loading...</p>
-        <p id="metric-vendor-status" class="text-xs text-emerald-400 mt-1">Vendor Whitelist: Checking...</p>
+        <p id="metric-vendor-status" class="text-xs text-slate-400 mt-1">Vendor Whitelist: Checking...</p>
       </div>
     </section>
 
@@ -113,9 +116,9 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-base font-bold text-white">3. Local Fiat / QRIS Off-Ramp Bridge (Gaian Network)</h2>
-          <p class="text-xs text-slate-400">Convert farmer net harvest profit from Stellar XLM/USDC directly to Indonesian QRIS or local bank rails.</p>
+          <p class="text-xs text-slate-400">Integration interface for Indonesian QRIS and local bank settlement rails (Prototype — requires Gaian API credentials).</p>
         </div>
-        <span class="text-xs px-2.5 py-1 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">Track 2: Stellar Payments</span>
+        <span id="gaian-status-badge" class="text-xs px-2.5 py-1 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">PROTOTYPE: NOT OPERATIONAL</span>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
         <input id="gaian-amount" type="number" value="950" placeholder="Net Profit (XLM)" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white" />
@@ -126,8 +129,8 @@
           <option value="BRI_IDR">Bank Rakyat Indonesia (BRI)</option>
         </select>
         <input id="gaian-dest" type="text" value="0812-3456-7890 (Petani Budi)" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white" />
-        <button onclick="requestGaianQuote()" class="py-2 px-4 rounded-lg bg-amber-600 hover:bg-amber-500 text-sm font-semibold text-white">
-          Get Gaian Settlement Quote
+        <button onclick="requestGaianQuote()" class="py-2 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-semibold text-amber-300">
+          Inspect Gaian Bridge Status
         </button>
       </div>
     </section>
@@ -135,7 +138,10 @@
     <section class="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
       <div class="flex items-center justify-between">
         <h3 class="text-xs font-semibold uppercase text-slate-400">Live Soroban RPC & Non-Custodial XDR Console</h3>
-        <button onclick="refreshState()" class="text-xs text-indigo-400 hover:text-indigo-300">↻ Refresh Ledger State</button>
+        <div class="flex items-center gap-4">
+          <a id="last-tx-link" href="#" target="_blank" class="hidden text-xs font-semibold text-emerald-400 hover:underline">View Confirmed TX on Stellar Expert ↗</a>
+          <button onclick="refreshState()" class="text-xs text-indigo-400 hover:text-indigo-300">↻ Refresh Ledger State</button>
+        </div>
       </div>
       <pre id="console-output" class="p-4 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono text-emerald-300 overflow-x-auto whitespace-pre-wrap">Initializing AgroVault dashboard...</pre>
     </section>
@@ -149,31 +155,61 @@
       return (Number(stroops || 0) / 10_000_000).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " XLM";
     }
 
-    function logConsole(msg, obj = null) {
+    function logConsole(msg, obj = null, isError = false) {
       const el = document.getElementById("console-output");
+      el.className = `p-4 rounded-lg bg-slate-950 border text-xs font-mono overflow-x-auto whitespace-pre-wrap ${
+        isError ? "border-rose-500/40 text-rose-300" : "border-slate-800 text-emerald-300"
+      }`;
       el.textContent = `[${new Date().toLocaleTimeString()}] ${msg}` + (obj ? `\n${JSON.stringify(obj, null, 2)}` : "");
     }
 
-    async function connectFreighter() {
+    function getWalletProvider() {
+      return window.freighterApi || window.freighter || window.varial || null;
+    }
+
+    async function connectWallet() {
       try {
-        const provider = window.freighterApi || window.freighter;
+        const provider = getWalletProvider();
         if (!provider) {
-          logConsole("Freighter extension not detected in browser. Unsigned XDR mode remains active for CLI/Passkey signing.");
+          document.getElementById("wallet-badge").textContent = "WALLET_DISCONNECTED";
+          logConsole("WALLET_DISCONNECTED: No Freighter/Varial browser extension detected. Install Freighter or Varial and switch network to Stellar Testnet.", null, true);
           return;
         }
         const res = await provider.requestAccess();
-        connectedAddress = res.address || res;
-        document.getElementById("wallet-badge").textContent = "Wallet: " + connectedAddress.slice(0, 6) + "..." + connectedAddress.slice(-6);
+        const addr = (typeof res === "string" ? res : res?.address) || "";
+        if (!addr || !addr.startsWith("G")) {
+          logConsole("WALLET_DISCONNECTED: Wallet access was cancelled or returned no public key.", res, true);
+          return;
+        }
+        connectedAddress = addr;
+        document.getElementById("wallet-badge").textContent = "Connected: " + connectedAddress.slice(0, 6) + "..." + connectedAddress.slice(-6);
+        document.getElementById("wallet-badge").className = "text-xs font-mono px-3 py-1 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300";
         document.getElementById("btn-connect-wallet").textContent = "Connected ✓";
-        logConsole("Connected non-custodial Freighter wallet: " + connectedAddress);
+
+        const accRes = await fetch(`/api/account?pubkey=${encodeURIComponent(connectedAddress)}`);
+        const accData = await accRes.json();
+        const balBadge = document.getElementById("wallet-balance-badge");
+        if (accData.funded) {
+          balBadge.textContent = `Testnet Balance: ${Number(accData.xlm).toFixed(2)} XLM (Seq: ${accData.sequence})`;
+          balBadge.className = "text-xs font-mono px-3 py-1 rounded bg-slate-900 border border-emerald-500/30 text-emerald-300";
+          logConsole("Wallet connected & verified on Stellar Testnet.", accData);
+        } else {
+          balBadge.textContent = "ACCOUNT_NOT_FUNDED (0 XLM)";
+          balBadge.className = "text-xs font-mono px-3 py-1 rounded bg-rose-950/60 border border-rose-500/40 text-rose-300";
+          logConsole("ACCOUNT_NOT_FUNDED: Connected wallet has 0 XLM on Stellar Testnet. Fund it via Friendbot before signing transactions.", accData, true);
+        }
       } catch (e) {
-        logConsole("Wallet connection error: " + e.message);
+        logConsole("WALLET_CONNECTION_ERROR: " + e.message, null, true);
       }
     }
 
     async function refreshState() {
       try {
         const cfgRes = await fetch("/api/config");
+        if (!cfgRes.ok) {
+          logConsole("BACKEND_CONFIG_UNAVAILABLE: HTTP " + cfgRes.status, null, true);
+          return;
+        }
         appConfig = await cfgRes.json();
 
         document.getElementById("addr-contract").textContent = appConfig.contract_id;
@@ -183,6 +219,12 @@
 
         const stRes = await fetch("/api/status");
         const st = await stRes.json();
+        if (!stRes.ok) {
+          document.getElementById("metric-vendor-status").textContent = `Status: ${st.diagnostic_status || "RPC_UNAVAILABLE"}`;
+          document.getElementById("metric-vendor-status").className = "text-xs text-rose-400 mt-1";
+          logConsole(`Soroban RPC Error (${st.diagnostic_status || stRes.status}):`, st, true);
+          return;
+        }
 
         const credit = st.farmer_credit || {};
         const limit = Number(credit.credit_limit || 0);
@@ -194,62 +236,97 @@
         document.getElementById("metric-used").textContent = stroopsToXLM(used);
         document.getElementById("metric-remaining").textContent = "Available: " + stroopsToXLM(limit - used);
         document.getElementById("metric-repaid").textContent = stroopsToXLM(repaid);
-        document.getElementById("metric-vendor-status").textContent = st.vendor_whitelisted ? "Vendor Whitelist: VERIFIED ✓" : "Vendor Whitelist: UNVERIFIED";
+
+        const vEl = document.getElementById("metric-vendor-status");
+        if (st.vendor_whitelisted) {
+          vEl.textContent = "Vendor Whitelist: VERIFIED ON-CHAIN ✓";
+          vEl.className = "text-xs text-emerald-400 mt-1";
+        } else {
+          vEl.textContent = `Vendor Whitelist: ${st.vendor_verify_state || "NOT_WHITELISTED"}`;
+          vEl.className = "text-xs text-rose-400 mt-1";
+        }
 
         logConsole("Synchronized live Soroban Testnet ledger state.", st);
       } catch (err) {
-        logConsole("Failed to fetch ledger state: " + err.message);
+        logConsole("RPC_UNAVAILABLE: Failed to reach backend API — " + err.message, null, true);
       }
     }
 
     async function executeAction(action) {
+      if (!connectedAddress) {
+        logConsole("WALLET_DISCONNECTED: Please click 'Connect Non-Custodial Wallet' first so your wallet can sign the transaction.", null, true);
+        return;
+      }
+
       const amountXLM = action === "spend_credit_at_vendor"
         ? Number(document.getElementById("input-spend-xlm").value)
         : Number(document.getElementById("input-harvest-xlm").value);
-      const amountStroops = Math.round(amountXLM * 10_000_000).toString();
-      const sourceAccount = connectedAddress || (action === "spend_credit_at_vendor" ? appConfig.farmer_addr : appConfig.admin_addr);
+      if (!amountXLM || amountXLM <= 0) {
+        logConsole("INVALID_AMOUNT: Enter a positive XLM amount.", null, true);
+        return;
+      }
 
-      logConsole(`Building unsigned Soroban XDR for ${action} (${amountXLM} XLM)...`);
+      const amountStroops = Math.round(amountXLM * 10_000_000).toString();
+      logConsole(`Assembling live Soroban XDR via Go SDK for ${action} (${amountXLM} XLM)...`);
 
       const buildRes = await fetch("/api/tx/build", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action,
-          source_account: sourceAccount,
+          source_account: connectedAddress,
           farmer: appConfig.farmer_addr,
           vendor: appConfig.vendor_addr,
-          buyer: sourceAccount,
+          buyer: connectedAddress,
           amount_stroops: amountStroops
         })
       });
       const built = await buildRes.json();
       if (!buildRes.ok) {
-        logConsole("Failed to build transaction XDR:", built);
+        logConsole(`Transaction Assembly Failed (${built.diagnostic_status || "ERROR"}):`, built, true);
         return;
       }
 
-      const provider = window.freighterApi || window.freighter;
-      if (provider && connectedAddress) {
-        try {
-          logConsole("Requesting non-custodial signature via Freighter Wallet...");
-          const signed = await provider.signTransaction(built.unsigned_xdr, {
-            networkPassphrase: built.network_passphrase
-          });
-          const signedXdr = signed.signedTxXdr || signed;
-          const subRes = await fetch("/api/tx/submit", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ signed_xdr: signedXdr })
-          });
-          const subData = await subRes.json();
-          logConsole("Transaction submitted to Soroban RPC Testnet!", subData);
-          setTimeout(refreshState, 3500);
-        } catch (err) {
-          logConsole("Signing cancelled or failed: " + err.message);
+      const provider = getWalletProvider();
+      if (!provider) {
+        logConsole("WALLET_DISCONNECTED: Wallet provider lost.", null, true);
+        return;
+      }
+
+      try {
+        logConsole("Requesting non-custodial signature in your wallet extension...");
+        const signed = await provider.signTransaction(built.unsigned_xdr, {
+          networkPassphrase: built.network_passphrase
+        });
+        const signedXdr = (typeof signed === "string" ? signed : signed?.signedTxXdr) || "";
+        if (!signedXdr) {
+          logConsole("SIGNATURE_CANCELLED: No signed XDR returned by wallet.", null, true);
+          return;
         }
-      } else {
-        logConsole("Unsigned Transaction XDR generated (connect Freighter in browser to sign & broadcast directly):", built);
+
+        logConsole("Submitting signed XDR to Soroban Testnet RPC & awaiting ledger confirmation...");
+        const subRes = await fetch("/api/tx/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ signed_xdr: signedXdr })
+        });
+        const subData = await subRes.json();
+
+        if (!subRes.ok || subData.diagnostic_status === "TX_FAILED") {
+          logConsole("TX_FAILED on Stellar Testnet:", subData, true);
+          return;
+        }
+
+        if (subData.explorer_url) {
+          const txLink = document.getElementById("last-tx-link");
+          txLink.href = subData.explorer_url;
+          txLink.classList.remove("hidden");
+        }
+
+        logConsole(`Transaction Status: ${subData.diagnostic_status}`, subData);
+        setTimeout(refreshState, 2000);
+      } catch (err) {
+        logConsole("TX_SIGN_OR_SUBMIT_ERROR: " + err.message, null, true);
       }
     }
 
@@ -269,7 +346,7 @@
         })
       });
       const data = await res.json();
-      logConsole("Gaian Local Off-Ramp Settlement Quote:", data);
+      logConsole(`Gaian Bridge Response (${data.diagnostic_status || res.status}):`, data, !res.ok);
     }
 
     refreshState();
