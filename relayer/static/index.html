@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgroVault — Programmable Agricultural Payments on Stellar Soroban</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+  <nav class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white">AV</div>
+        <div>
+          <h1 class="text-lg font-bold text-white">AgroVault <span class="text-xs font-medium px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 ml-1">Soroban Testnet</span></h1>
+          <p class="text-xs text-slate-400">Programmable Agricultural Supply-Chain Payments & Atomic Settlement</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <a id="explorer-contract-link" href="https://stellar.expert/explorer/testnet" target="_blank" class="text-xs px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+          Stellar Expert ↗
+        </a>
+        <button id="btn-connect-wallet" onclick="connectFreighter()" class="text-xs font-semibold px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white">
+          Connect Non-Custodial Wallet
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-6xl mx-auto px-6 py-8 space-y-6">
+    <div class="p-4 rounded-xl bg-indigo-950/40 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-4">
+      <div class="text-sm text-indigo-200">
+        <span class="font-semibold text-white">100% Non-Custodial Architecture:</span> Backend holds zero private keys. All Soroban SAC transfers are authorized directly by user wallets or Passkey signers.
+      </div>
+      <span id="wallet-badge" class="text-xs font-mono px-3 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300">Wallet: Not Connected</span>
+    </div>
+
+    <section class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div class="p-5 rounded-xl bg-slate-900 border border-slate-800">
+        <p class="text-xs uppercase text-slate-400">Vault Pool Liquidity</p>
+        <p id="metric-liquidity" class="text-2xl font-bold text-white mt-2">Loading...</p>
+        <p class="text-xs text-emerald-400 mt-1">Native XLM SAC Escrow</p>
+      </div>
+      <div class="p-5 rounded-xl bg-slate-900 border border-slate-800">
+        <p class="text-xs uppercase text-slate-400">Farmer Credit Limit</p>
+        <p id="metric-limit" class="text-2xl font-bold text-white mt-2">Loading...</p>
+        <p class="text-xs text-slate-400 mt-1">Approved Input Allowance</p>
+      </div>
+      <div class="p-5 rounded-xl bg-slate-900 border border-slate-800">
+        <p class="text-xs uppercase text-slate-400">Active Credit Used</p>
+        <p id="metric-used" class="text-2xl font-bold text-amber-400 mt-2">Loading...</p>
+        <p id="metric-remaining" class="text-xs text-slate-400 mt-1">Available: --</p>
+      </div>
+      <div class="p-5 rounded-xl bg-slate-900 border border-slate-800">
+        <p class="text-xs uppercase text-slate-400">Total Repaid to Vault</p>
+        <p id="metric-repaid" class="text-2xl font-bold text-indigo-400 mt-2">Loading...</p>
+        <p id="metric-vendor-status" class="text-xs text-emerald-400 mt-1">Vendor Whitelist: Checking...</p>
+      </div>
+    </section>
+
+    <section class="p-5 rounded-xl bg-slate-900 border border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+      <div>
+        <span class="text-slate-400 block mb-1">Soroban Contract ID</span>
+        <code id="addr-contract" class="text-indigo-300 break-all font-mono">--</code>
+      </div>
+      <div>
+        <span class="text-slate-400 block mb-1">Farmer Address (Petani Budi)</span>
+        <code id="addr-farmer" class="text-slate-200 break-all font-mono">--</code>
+      </div>
+      <div>
+        <span class="text-slate-400 block mb-1">Whitelisted Vendor (Kios Pupuk)</span>
+        <code id="addr-vendor" class="text-emerald-300 break-all font-mono">--</code>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="p-6 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-white">1. Spend Credit at Whitelisted Vendor</h2>
+          <span class="text-xs px-2.5 py-1 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">Zero Fund Diversion</span>
+        </div>
+        <p class="text-xs text-slate-400">
+          Farmer authorizes purchase of seeds/fertilizer. Soroban transfers XLM SAC directly from the Vault to the whitelisted vendor—farmer never holds raw cash.
+        </p>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Input Purchase Amount (XLM)</label>
+          <input id="input-spend-xlm" type="number" value="250" min="1" step="1" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white" />
+        </div>
+        <button onclick="executeAction('spend_credit_at_vendor')" class="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white">
+          Build & Sign Vendor Payment (Non-Custodial)
+        </button>
+      </div>
+
+      <div class="p-6 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-white">2. Atomic Harvest Settlement (Offtaker)</h2>
+          <span class="text-xs px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">Auto-Split Payout</span>
+        </div>
+        <p class="text-xs text-slate-400">
+          Offtaker triggers harvest payment. In one atomic transaction, Soroban repays used credit back to the Vault and routes net profit to the farmer's wallet.
+        </p>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Total Harvest Purchase Value (XLM)</label>
+          <input id="input-harvest-xlm" type="number" value="1200" min="1" step="1" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white" />
+        </div>
+        <button onclick="executeAction('settle_harvest')" class="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white">
+          Build & Sign Harvest Settlement (Auto-Split)
+        </button>
+      </div>
+    </section>
+
+    <section class="p-6 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-white">3. Local Fiat / QRIS Off-Ramp Bridge (Gaian Network)</h2>
+          <p class="text-xs text-slate-400">Convert farmer net harvest profit from Stellar XLM/USDC directly to Indonesian QRIS or local bank rails.</p>
+        </div>
+        <span class="text-xs px-2.5 py-1 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">Track 2: Stellar Payments</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <input id="gaian-amount" type="number" value="950" placeholder="Net Profit (XLM)" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white" />
+        <select id="gaian-rail" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white">
+          <option value="QRIS_ID">QRIS Instant Merchant</option>
+          <option value="BCA_IDR">Bank Central Asia (BCA)</option>
+          <option value="MANDIRI_IDR">Bank Mandiri</option>
+          <option value="BRI_IDR">Bank Rakyat Indonesia (BRI)</option>
+        </select>
+        <input id="gaian-dest" type="text" value="0812-3456-7890 (Petani Budi)" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white" />
+        <button onclick="requestGaianQuote()" class="py-2 px-4 rounded-lg bg-amber-600 hover:bg-amber-500 text-sm font-semibold text-white">
+          Get Gaian Settlement Quote
+        </button>
+      </div>
+    </section>
+
+    <section class="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-semibold uppercase text-slate-400">Live Soroban RPC & Non-Custodial XDR Console</h3>
+        <button onclick="refreshState()" class="text-xs text-indigo-400 hover:text-indigo-300">↻ Refresh Ledger State</button>
+      </div>
+      <pre id="console-output" class="p-4 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono text-emerald-300 overflow-x-auto whitespace-pre-wrap">Initializing AgroVault dashboard...</pre>
+    </section>
+  </main>
+
+  <script>
+    let appConfig = {};
+    let connectedAddress = "";
+
+    function stroopsToXLM(stroops) {
+      return (Number(stroops || 0) / 10_000_000).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " XLM";
+    }
+
+    function logConsole(msg, obj = null) {
+      const el = document.getElementById("console-output");
+      el.textContent = `[${new Date().toLocaleTimeString()}] ${msg}` + (obj ? `\n${JSON.stringify(obj, null, 2)}` : "");
+    }
+
+    async function connectFreighter() {
+      try {
+        const provider = window.freighterApi || window.freighter;
+        if (!provider) {
+          logConsole("Freighter extension not detected in browser. Unsigned XDR mode remains active for CLI/Passkey signing.");
+          return;
+        }
+        const res = await provider.requestAccess();
+        connectedAddress = res.address || res;
+        document.getElementById("wallet-badge").textContent = "Wallet: " + connectedAddress.slice(0, 6) + "..." + connectedAddress.slice(-6);
+        document.getElementById("btn-connect-wallet").textContent = "Connected ✓";
+        logConsole("Connected non-custodial Freighter wallet: " + connectedAddress);
+      } catch (e) {
+        logConsole("Wallet connection error: " + e.message);
+      }
+    }
+
+    async function refreshState() {
+      try {
+        const cfgRes = await fetch("/api/config");
+        appConfig = await cfgRes.json();
+
+        document.getElementById("addr-contract").textContent = appConfig.contract_id;
+        document.getElementById("addr-farmer").textContent = appConfig.farmer_addr;
+        document.getElementById("addr-vendor").textContent = appConfig.vendor_addr;
+        document.getElementById("explorer-contract-link").href = `https://stellar.expert/explorer/testnet/contract/${appConfig.contract_id}`;
+
+        const stRes = await fetch("/api/status");
+        const st = await stRes.json();
+
+        const credit = st.farmer_credit || {};
+        const limit = Number(credit.credit_limit || 0);
+        const used = Number(credit.used_credit || 0);
+        const repaid = Number(credit.total_repaid || 0);
+
+        document.getElementById("metric-liquidity").textContent = stroopsToXLM(st.pool_liquidity);
+        document.getElementById("metric-limit").textContent = stroopsToXLM(limit);
+        document.getElementById("metric-used").textContent = stroopsToXLM(used);
+        document.getElementById("metric-remaining").textContent = "Available: " + stroopsToXLM(limit - used);
+        document.getElementById("metric-repaid").textContent = stroopsToXLM(repaid);
+        document.getElementById("metric-vendor-status").textContent = st.vendor_whitelisted ? "Vendor Whitelist: VERIFIED ✓" : "Vendor Whitelist: UNVERIFIED";
+
+        logConsole("Synchronized live Soroban Testnet ledger state.", st);
+      } catch (err) {
+        logConsole("Failed to fetch ledger state: " + err.message);
+      }
+    }
+
+    async function executeAction(action) {
+      const amountXLM = action === "spend_credit_at_vendor"
+        ? Number(document.getElementById("input-spend-xlm").value)
+        : Number(document.getElementById("input-harvest-xlm").value);
+      const amountStroops = Math.round(amountXLM * 10_000_000).toString();
+      const sourceAccount = connectedAddress || (action === "spend_credit_at_vendor" ? appConfig.farmer_addr : appConfig.admin_addr);
+
+      logConsole(`Building unsigned Soroban XDR for ${action} (${amountXLM} XLM)...`);
+
+      const buildRes = await fetch("/api/tx/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          source_account: sourceAccount,
+          farmer: appConfig.farmer_addr,
+          vendor: appConfig.vendor_addr,
+          buyer: sourceAccount,
+          amount_stroops: amountStroops
+        })
+      });
+      const built = await buildRes.json();
+      if (!buildRes.ok) {
+        logConsole("Failed to build transaction XDR:", built);
+        return;
+      }
+
+      const provider = window.freighterApi || window.freighter;
+      if (provider && connectedAddress) {
+        try {
+          logConsole("Requesting non-custodial signature via Freighter Wallet...");
+          const signed = await provider.signTransaction(built.unsigned_xdr, {
+            networkPassphrase: built.network_passphrase
+          });
+          const signedXdr = signed.signedTxXdr || signed;
+          const subRes = await fetch("/api/tx/submit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ signed_xdr: signedXdr })
+          });
+          const subData = await subRes.json();
+          logConsole("Transaction submitted to Soroban RPC Testnet!", subData);
+          setTimeout(refreshState, 3500);
+        } catch (err) {
+          logConsole("Signing cancelled or failed: " + err.message);
+        }
+      } else {
+        logConsole("Unsigned Transaction XDR generated (connect Freighter in browser to sign & broadcast directly):", built);
+      }
+    }
+
+    async function requestGaianQuote() {
+      const amount = Number(document.getElementById("gaian-amount").value);
+      const rail = document.getElementById("gaian-rail").value;
+      const dest = document.getElementById("gaian-dest").value;
+
+      const res = await fetch("/api/gaian/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          farmer_addr: appConfig.farmer_addr,
+          amount_xlm: amount,
+          bank_or_qris: rail,
+          account_dest: dest
+        })
+      });
+      const data = await res.json();
+      logConsole("Gaian Local Off-Ramp Settlement Quote:", data);
+    }
+
+    refreshState();
+  </script>
+</body>
+</html>

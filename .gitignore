@@ -1,0 +1,5 @@
+.env
+server.log
+contracts/target/
+relayer/agrovault-server
+.DS_Store
